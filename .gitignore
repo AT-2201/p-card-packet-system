@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.env
+*.db
+
+# Node
+node_modules/
+dist/
+.next/
+.env.local
+
+# Uploads
+backend/uploads/
+
+# OS
+.DS_Store
