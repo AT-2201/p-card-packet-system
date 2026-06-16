@@ -96,6 +96,9 @@ class ExpensePacketResponse(BaseModel):
     status: str
     created_at: datetime
     checklist: PacketChecklist
+    is_duplicate: bool
+    duplicate_count: int
+    is_archived: bool
 
     class Config:
         from_attributes = True

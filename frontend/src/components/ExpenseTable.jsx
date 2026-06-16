@@ -18,6 +18,7 @@ function ExpenseTable({ selectedTeam, refreshKey, onStatusUpdated }) {
   const [filtering, setFiltering] = useState(false);
   const [error, setError] = useState("");
   const [updatingId, setUpdatingId] = useState(null);
+  const [viewMode, setViewMode] = useState("active");
 
   const [filters, setFilters] = useState({
     vendor_name: "",
@@ -48,6 +49,7 @@ function ExpenseTable({ selectedTeam, refreshKey, onStatusUpdated }) {
         params: {
           ...buildQueryParams(),
           department: selectedTeam,
+          include_archived: viewMode === "archive",
         },
       });
       setExpenses(response.data);
@@ -132,7 +134,7 @@ function ExpenseTable({ selectedTeam, refreshKey, onStatusUpdated }) {
 
   useEffect(() => {
     fetchExpenses();
-  }, [refreshKey, selectedTeam]);
+  }, [refreshKey, selectedTeam, viewMode]);
 
   useEffect(() => {
     fetchExpenses();
@@ -159,7 +161,24 @@ function ExpenseTable({ selectedTeam, refreshKey, onStatusUpdated }) {
       <div className="section-heading">
         <div>
           <p className="eyebrow">Work queue</p>
-          <h2>{selectedTeam} P-card Packets</h2>
+          <h2>{selectedTeam} {viewMode === "archive" ? "Archive" : "P-card Packets"}</h2>
+        </div>
+
+        <div className="view-toggle" aria-label="Packet view">
+          <button
+            type="button"
+            className={viewMode === "active" ? "active" : ""}
+            onClick={() => setViewMode("active")}
+          >
+            Active
+          </button>
+          <button
+            type="button"
+            className={viewMode === "archive" ? "active" : ""}
+            onClick={() => setViewMode("archive")}
+          >
+            Archive
+          </button>
         </div>
       </div>
 
@@ -264,7 +283,11 @@ function ExpenseTable({ selectedTeam, refreshKey, onStatusUpdated }) {
       {expenses.length === 0 ? (
         <div className="empty-state">
           <strong>No P-card packets found.</strong>
-          <p>Create a {selectedTeam} packet first, then use its Upload Files button to attach receipts, attendee lists, invites, approvals, and other packet documents.</p>
+          <p>
+            {viewMode === "archive"
+              ? "Packets marked Sent to Business Office or Complete will appear here."
+              : `Create a ${selectedTeam} packet first, then use its Upload Files button to attach receipts, attendee lists, invites, approvals, and other packet documents.`}
+          </p>
         </div>
       ) : (
         <div className="table-wrap">
@@ -291,6 +314,11 @@ function ExpenseTable({ selectedTeam, refreshKey, onStatusUpdated }) {
                   <td>
                     <strong>{expense.vendor_name}</strong>
                     <span>{expense.event_name || expense.location || "No event details yet"}</span>
+                    {expense.is_duplicate && (
+                      <span className="duplicate-badge">
+                        Duplicate entry ({expense.duplicate_count})
+                      </span>
+                    )}
                   </td>
                   <td>${expense.amount.toFixed(2)}</td>
                   <td>{expense.requester_name || "-"}</td>

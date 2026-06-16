@@ -16,6 +16,8 @@ This project is based on a real office aide workflow where managers tracked purc
 - Tracks packet completeness automatically.
 - Shows missing required items before a packet is ready.
 - Separates packet work into three team workspaces: Events, Marcomm, and Career Services.
+- Flags fully duplicated packet entries in the active or archived list.
+- Moves packets to the team archive after they are marked Sent to Business Office or Complete.
 - Deletes packets when they were created by mistake, including their uploaded files.
 - Tracks statuses from draft through business office handoff.
 - Stores comments and status history.
@@ -34,6 +36,7 @@ This project is based on a real office aide workflow where managers tracked purc
    - Packet Created
    - Sent to Business Office
    - Complete
+6. Sent and completed packets leave the active work queue and remain available in the team archive.
 
 ## Tech Stack
 

@@ -27,6 +27,11 @@ ALLOWED_STATUSES = [
     "Complete",
 ]
 
+ARCHIVE_STATUSES = [
+    "Sent to Business Office",
+    "Complete",
+]
+
 DOCUMENT_TYPES = [
     "Receipt",
     "Attendee List",
@@ -44,6 +49,44 @@ ALLOWED_CONTENT_TYPES = [
     "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
     "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
 ]
+
+
+def normalize_duplicate_value(value):
+    if value is None:
+        return ""
+
+    if isinstance(value, str):
+        return " ".join(value.strip().lower().split())
+
+    return value
+
+
+def duplicate_key(expense: models.ExpensePacket) -> tuple:
+    return (
+        normalize_duplicate_value(expense.purchase_date),
+        normalize_duplicate_value(expense.vendor_name),
+        round(expense.amount or 0, 2),
+        normalize_duplicate_value(expense.location),
+        normalize_duplicate_value(expense.requester_name),
+        normalize_duplicate_value(expense.cardholder_name),
+        normalize_duplicate_value(expense.department),
+        normalize_duplicate_value(expense.budget_code),
+        normalize_duplicate_value(expense.event_name),
+        normalize_duplicate_value(expense.budget_holder_information),
+        normalize_duplicate_value(expense.department_approval),
+        normalize_duplicate_value(expense.attendees_required),
+        normalize_duplicate_value(expense.packet_notes),
+    )
+
+
+def duplicate_counts(expenses: list[models.ExpensePacket]) -> dict:
+    counts = {}
+
+    for expense in expenses:
+        key = duplicate_key(expense)
+        counts[key] = counts.get(key, 0) + 1
+
+    return counts
 
 
 def build_checklist(expense: models.ExpensePacket) -> dict:
@@ -82,7 +125,10 @@ def build_checklist(expense: models.ExpensePacket) -> dict:
     }
 
 
-def packet_response(expense: models.ExpensePacket) -> dict:
+def packet_response(
+    expense: models.ExpensePacket,
+    duplicate_count: int = 1,
+) -> dict:
     return {
         "id": expense.id,
         "purchase_date": expense.purchase_date,
@@ -101,6 +147,9 @@ def packet_response(expense: models.ExpensePacket) -> dict:
         "status": expense.status,
         "created_at": expense.created_at,
         "checklist": build_checklist(expense),
+        "is_duplicate": duplicate_count > 1,
+        "duplicate_count": duplicate_count,
+        "is_archived": expense.status in ARCHIVE_STATUSES,
     }
 
 
@@ -136,9 +185,15 @@ def get_expense_packets(
     cardholder_name: str | None = None,
     min_amount: float | None = None,
     max_amount: float | None = None,
+    include_archived: bool = False,
     db: Session = Depends(get_db),
 ):
     query = db.query(models.ExpensePacket)
+
+    if include_archived:
+        query = query.filter(models.ExpensePacket.status.in_(ARCHIVE_STATUSES))
+    else:
+        query = query.filter(models.ExpensePacket.status.notin_(ARCHIVE_STATUSES))
 
     if vendor_name:
         query = query.filter(models.ExpensePacket.vendor_name.ilike(f"%{vendor_name}%"))
@@ -169,7 +224,15 @@ def get_expense_packets(
         query = query.filter(models.ExpensePacket.amount <= max_amount)
 
     expenses = query.order_by(models.ExpensePacket.created_at.desc()).all()
-    return [packet_response(expense) for expense in expenses]
+    duplicate_count_by_key = duplicate_counts(expenses)
+
+    return [
+        packet_response(
+            expense,
+            duplicate_count=duplicate_count_by_key[duplicate_key(expense)],
+        )
+        for expense in expenses
+    ]
 
 
 @router.get("/dashboard/summary", response_model=schemas.DashboardSummary)
